@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Streak Calendar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --accent-color: #111;
+        --weekend-color: #c00;
+        --day-radius: 50%;
+        --border-style: solid;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        background: #f5f5f5;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        padding: 2rem;
+        gap: 2rem;
+      }
+
+      body.bw {
+        --accent-color: #111;
+        --weekend-color: #333;
+        --border-style: dashed;
+      }
+
+      body.square {
+        --day-radius: 4px;
+      }
+
+      .main {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2rem;
+        flex-shrink: 0;
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 1.2rem;
+        padding: 1.5rem;
+        width: 240px;
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        height: fit-content;
+        position: sticky;
+        top: 2rem;
+      }
+
+      .sidebar section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .sidebar h3 {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #999;
+      }
+
+      .sidebar select,
+      .sidebar input[type="number"],
+      .sidebar input[type="text"],
+      .sidebar button {
+        background: #f9f9f9;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 0.5rem 0.7rem;
+        font-size: 0.9rem;
+        font-family: inherit;
+        width: 100%;
+        transition: all 0.2s;
+      }
+
+      .sidebar input:focus, .sidebar select:focus {
+        outline: none;
+        border-color: #aaa;
+        background: #fff;
+      }
+
+      .date-row {
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .toggle {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        cursor: pointer;
+        font-size: 0.9rem;
+        padding: 0.2rem 0;
+      }
+
+      .toggle input { display: none; }
+
+      .toggle-track {
+        width: 32px;
+        height: 18px;
+        background: #ddd;
+        border-radius: 10px;
+        position: relative;
+        transition: background 0.2s;
+      }
+
+      .toggle-track::after {
+        content: "";
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        background: #fff;
+        border-radius: 50%;
+        top: 2px;
+        left: 2px;
+        transition: transform 0.2s;
+      }
+
+      .toggle input:checked + .toggle-track {
+        background: var(--accent-color);
+      }
+
+      .toggle input:checked + .toggle-track::after {
+        transform: translateX(14px);
+      }
+
+      .print-btn {
+        background: #111 !important;
+        color: #fff !important;
+        border: none !important;
+        font-weight: 600;
+        margin-top: 0.5rem;
+        cursor: pointer;
+      }
+
+      .print-btn:hover { background: #333 !important; }
+
+      .page {
+        width: 210mm;
+        height: 297mm;
+        background: #fff;
+        padding: 12mm 15mm;
+        box-shadow: 0 2px 16px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .page-title {
+        text-align: center;
+        font-family: "Playfair Display", Georgia, serif;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        margin-bottom: 8mm;
+      }
+
+      .months {
+        display: grid;
+        flex: 1;
+        align-content: center;
+      }
+
+      .month { display: flex; flex-direction: column; }
+
+      .month-name {
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        text-align: center;
+      }
+
+      .weekday-row {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        text-align: center;
+        font-weight: 600;
+        color: #bbb;
+      }
+
+      .day-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+      }
+
+      .day {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .day .cell {
+        border-radius: var(--day-radius);
+        border: 0.8pt solid #333;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 500;
+        aspect-ratio: 1;
+        width: 90%;
+      }
+
+      .day.empty .cell { border: none; }
+
+      .day.weekend .cell {
+        color: var(--weekend-color);
+        border-color: var(--weekend-color);
+        border-style: var(--border-style);
+      }
+
+      @media print {
+        @page { size: A4 portrait; margin: 0; }
+        body { background: none; padding: 0; display: block; }
+        .sidebar { display: none; }
+        .page { box-shadow: none; page-break-after: always; }
+        .page:last-child { page-break-after: avoid; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="main" id="main"></div>
+    <div class="sidebar">
+      <section>
+        <h3>Custom Title</h3>
+        <input type="text" id="titleInput" placeholder="Leave empty for dates" oninput="update()" />
+      </section>
+
+      <section>
+        <h3>From</h3>
+        <div class="date-row">
+          <select id="startMonth" onchange="update()"></select>
+          <input type="number" id="startYear" onchange="update()" />
+        </div>
+      </section>
+
+      <section>
+        <h3>To</h3>
+        <div class="date-row">
+          <select id="endMonth" onchange="update()"></select>
+          <input type="number" id="endYear" onchange="update()" />
+        </div>
+      </section>
+
+      <section>
+        <h3>Settings</h3>
+        <select id="weekStart" onchange="update()">
+          <option value="monday">Monday Start</option>
+          <option value="sunday">Sunday Start</option>
+        </select>
+        <select id="shape" onchange="update()">
+          <option value="circle">Circles</option>
+          <option value="square">Squares</option>
+        </select>
+      </section>
+
+      <section>
+        <label class="toggle">
+          <input type="checkbox" id="bwMode" onchange="update()" />
+          <span class="toggle-track"></span>
+          Black &amp; white
+        </label>
+      </section>
+
+      <button class="print-btn" onclick="window.print()">Print Calendar</button>
+    </div>
+
+    <script>
+      const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const WEEKDAYS = {
+        monday: ["M", "T", "W", "T", "F", "S", "S"],
+        sunday: ["S", "M", "T", "W", "T", "F", "S"]
+      };
+
+      const LAYOUTS = [
+        { max: 1, cols: 1, rows: 1, font: 16, name: 18, wd: 10, title: 28, gridGap: "6mm 8mm" },
+        { max: 2, cols: 2, rows: 1, font: 10, name: 12, wd: 7, title: 24, gridGap: "4mm 6mm" },
+        { max: 4, cols: 2, rows: 2, font: 10, name: 12, wd: 7, title: 24, gridGap: "4mm 6mm" },
+        { max: 6, cols: 2, rows: 3, font: 10, name: 12, wd: 7, title: 24, gridGap: "4mm 6mm" },
+        { max: 9, cols: 3, rows: 3, font: 6, name: 9, wd: 5.5, title: 20, gridGap: "3mm 5mm" },
+        { max: 12, cols: 3, rows: 4, font: 6, name: 9, wd: 5.5, title: 20, gridGap: "3mm 5mm" }
+      ];
+
+      function getLayout(count) {
+        return LAYOUTS.find(l => count <= l.max) || LAYOUTS[LAYOUTS.length - 1];
+      }
+
+      function getParams() {
+        const p = new URLSearchParams(location.search);
+        const now = new Date();
+        return {
+          t: p.get("t") ?? "",
+          sm: parseInt(p.get("sm") ?? 0),
+          sy: parseInt(p.get("sy") ?? now.getFullYear()),
+          em: parseInt(p.get("em") ?? 11),
+          ey: parseInt(p.get("ey") ?? now.getFullYear()),
+          ws: p.get("ws") ?? "monday",
+          sh: p.get("sh") ?? "circle",
+          bw: p.get("bw") === "1",
+        };
+      }
+
+      function syncURL() {
+        const params = new URLSearchParams();
+        const fields = {
+          t: "titleInput", sm: "startMonth", sy: "startYear", 
+          em: "endMonth", ey: "endYear", ws: "weekStart", sh: "shape"
+        };
+        for (const [key, id] of Object.entries(fields)) {
+          params.set(key, document.getElementById(id).value);
+        }
+        params.set("bw", document.getElementById("bwMode").checked ? "1" : "0");
+        history.replaceState(null, "", "?" + params.toString());
+      }
+
+      function init() {
+        const p = getParams();
+        ["startMonth", "endMonth"].forEach(id => {
+          const sel = document.getElementById(id);
+          MONTHS.forEach((m, i) => {
+            const opt = new Option(m, i);
+            sel.add(opt);
+          });
+        });
+
+        document.getElementById("titleInput").value = p.t;
+        document.getElementById("startMonth").value = p.sm;
+        document.getElementById("startYear").value = p.sy;
+        document.getElementById("endMonth").value = p.em;
+        document.getElementById("endYear").value = p.ey;
+        document.getElementById("weekStart").value = p.ws;
+        document.getElementById("shape").value = p.sh;
+        document.getElementById("bwMode").checked = p.bw;
+        
+        updateStyles();
+        render();
+      }
+
+      function updateStyles() {
+        const isBw = document.getElementById("bwMode").checked;
+        const isSquare = document.getElementById("shape").value === "square";
+        document.body.classList.toggle("bw", isBw);
+        document.body.classList.toggle("square", isSquare);
+      }
+
+      function update() {
+        syncURL();
+        updateStyles();
+        render();
+      }
+
+      function formatDefaultTitle(months) {
+        if (!months.length) return "";
+        const first = months[0], last = months[months.length - 1];
+        if (first.year === last.year && first.month === 0 && last.month === 11) return first.year;
+        const fmt = m => `${MONTHS[m.month].slice(0, 3)} ${m.year}`;
+        return first.year === last.year && first.month === last.month ? `${MONTHS[first.month]} ${first.year}` : `${fmt(first)} – ${fmt(last)}`;
+      }
+
+      function render() {
+        const sm = parseInt(document.getElementById("startMonth").value);
+        const sy = parseInt(document.getElementById("startYear").value);
+        const em = parseInt(document.getElementById("endMonth").value);
+        const ey = parseInt(document.getElementById("endYear").value);
+        const ws = document.getElementById("weekStart").value;
+        const customTitle = document.getElementById("titleInput").value.trim();
+
+        if (isNaN(sy) || isNaN(ey)) return;
+
+        const allMonths = [];
+        let currY = sy, currM = sm;
+        while (currY < ey || (currY === ey && currM <= em)) {
+          allMonths.push({ year: currY, month: currM });
+          if (++currM > 11) { currM = 0; currY++; }
+          if (allMonths.length > 120) break;
+        }
+
+        const main = document.getElementById("main");
+        main.innerHTML = "";
+
+        for (let i = 0; i < allMonths.length; i += 12) {
+          const pageMonths = allMonths.slice(i, i + 12);
+          const L = getLayout(pageMonths.length);
+          
+          const page = document.createElement("div");
+          page.className = "page";
+          
+          const titleText = customTitle || formatDefaultTitle(pageMonths);
+          page.innerHTML = `
+            <div class="page-title" style="font-size: ${L.title}pt">${titleText}</div>
+            <div class="months" style="grid-template-columns: repeat(${L.cols}, 1fr); gap: ${L.gridGap}">
+              ${pageMonths.map(m => renderMonth(m, L, ws)).join("")}
+            </div>
+          `;
+          main.appendChild(page);
+        }
+      }
+
+      function renderMonth({ year, month }, L, ws) {
+        const weekdays = WEEKDAYS[ws];
+        const firstDay = new Date(year, month, 1).getDay();
+        const blanks = ws === "monday" ? (firstDay === 0 ? 6 : firstDay - 1) : firstDay;
+        const totalDays = new Date(year, month + 1, 0).getDate();
+
+        let daysHtml = "";
+        for (let i = 0; i < blanks; i++) daysHtml += `<div class="day empty"><div class="cell"></div></div>`;
+        for (let d = 1; d <= totalDays; d++) {
+          const dow = new Date(year, month, d).getDay();
+          const isWeekend = dow === 0 || dow === 6;
+          daysHtml += `<div class="day ${isWeekend ? "weekend" : ""}"><div class="cell">${d}</div></div>`;
+        }
+
+        return `
+          <div class="month">
+            <div class="month-name" style="font-size: ${L.name}pt; margin-bottom: 3mm">${MONTHS[month]}</div>
+            <div class="weekday-row" style="font-size: ${L.wd}pt; margin-bottom: 2mm">
+              ${weekdays.map(d => `<div>${d}</div>`).join("")}
+            </div>
+            <div class="day-grid" style="gap: 1.5mm; font-size: ${L.font}pt">
+              ${daysHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      init();
+    </script>
+  </body>
+</html>
